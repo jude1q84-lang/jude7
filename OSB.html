@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>OSB Calculator Pro</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&display=swap');
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #f3f4f6;
+        }
+        .animate-fade-in {
+            animation: fadeIn 0.4s ease-out forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .tab-active {
+            border-bottom: 2px solid #2563eb;
+            color: #2563eb;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex items-center justify-center p-4">
+    <div class="max-w-md w-full bg-white rounded-2xl shadow-xl overflow-hidden">
+        <!-- Header -->
+        <div class="bg-blue-600 p-6 text-white text-center">
+            <h1 class="text-2xl font-extrabold tracking-tight">OSB CALCULATOR</h1>
+            <p class="text-blue-100 text-sm mt-1">打撃貢献度・ランク判定ツール</p>
+        </div>
+
+        <!-- Mode Tabs -->
+        <div class="flex border-b">
+            <button type="button" id="btn-tab-index" onclick="switchMode('index')" class="flex-1 py-3 text-sm font-bold tab-active transition-all focus:outline-none">指数入力</button>
+            <button type="button" id="btn-tab-stats" onclick="switchMode('stats')" class="flex-1 py-3 text-sm font-bold text-gray-400 transition-all focus:outline-none">成績入力</button>
+        </div>
+
+        <!-- Main Content (Form wrapping to control events) -->
+        <form id="osbForm" onsubmit="return false;" class="p-8">
+            <!-- Index Input Mode -->
+            <div id="mode-index" class="space-y-4">
+                <p class="text-[10px] text-gray-400">※ 350と入力すると0.350として計算します</p>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 mb-1">出塁率 (OBP)</label>
+                    <input type="number" id="obp" placeholder="350" class="save-state w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 mb-1">長打率 (SLG)</label>
+                    <input type="number" id="slg" placeholder="450" class="save-state w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-gray-500 mb-1">得点圏打率 (RISP)</label>
+                    <input type="number" id="risp" placeholder="300" class="save-state w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none font-mono">
+                </div>
+            </div>
+
+            <!-- Stats Input Mode -->
+            <div id="mode-stats" class="space-y-3 hidden">
+                <p class="text-[10px] text-gray-400">※ 各項目を入力してください</p>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 mb-1">打数</label>
+                        <input type="number" id="ab" placeholder="100" class="save-state w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 mb-1">安打</label>
+                        <input type="number" id="hits" placeholder="30" class="save-state w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 mb-1">四死球</label>
+                        <input type="number" id="bb" placeholder="10" class="save-state w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none font-mono">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold text-gray-500 mb-1">犠飛</label>
+                        <input type="number" id="sf" placeholder="2" class="save-state w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none font-mono">
+                    </div>
+                    <div class="col-span-2">
+                        <label class="block text-xs font-semibold text-gray-500 mb-1">累打数 (単打=1, 二=2, 三=3, 本=4)</label>
+                        <input type="number" id="tb" placeholder="45" class="save-state w-full px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none font-mono">
+                    </div>
+                    <div class="col-span-2 border-t pt-2 mt-1">
+                        <label class="block text-xs font-semibold text-gray-500 mb-1">得点圏での打数 / 安打</label>
+                        <div class="flex items-center gap-2">
+                            <input type="number" id="risp_ab" placeholder="打数" class="save-state flex-1 px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none font-mono">
+                            <span>/</span>
+                            <input type="number" id="risp_h" placeholder="安打" class="save-state flex-1 px-4 py-2 bg-gray-50 border border-gray-200 rounded-lg outline-none font-mono">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Action Buttons -->
+            <div class="mt-6 flex gap-2">
+                <button type="button" id="calcBtn" class="flex-[2] bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-lg shadow-md transform active:scale-95 transition-all focus:outline-none">
+                    計算する
+                </button>
+                <button type="button" id="resetBtn" class="flex-1 bg-gray-200 hover:bg-gray-300 text-gray-600 font-bold py-3 rounded-lg transform active:scale-95 transition-all focus:outline-none">
+                    リセット
+                </button>
+            </div>
+
+            <!-- Result Section -->
+            <div id="resultArea" class="mt-8 hidden animate-fade-in">
+                <div class="border-t pt-6 text-center">
+                    <div class="text-sm text-gray-500 uppercase tracking-widest font-bold">OSB Score</div>
+                    <div id="osbValue" class="text-5xl font-black text-gray-900 my-2">0.000</div>
+                    <div id="rankBadge" class="inline-block px-6 py-2 rounded-full text-2xl font-black mt-2 shadow-sm uppercase">-</div>
+                </div>
+
+                <div class="mt-6 p-4 bg-gray-50 rounded-lg text-[10px] text-gray-500 leading-relaxed">
+                    <div class="font-bold mb-1">算出された指標</div>
+                    <p id="calcDetails"></p>
+                </div>
+            </div>
+        </form>
+    </div>
+
+    <script>
+        let currentMode = localStorage.getItem('osb_mode') || 'index';
+
+        // ページ読み込み時の処理
+        window.onload = () => {
+            restoreData();
+            switchMode(currentMode);
+            
+            // 全ボタンにイベントリスナーを明示的に登録（インラインonclickより確実）
+            document.getElementById('calcBtn').addEventListener('click', (e) => {
+                e.preventDefault();
+                calculateOSB();
+            });
+            
+            document.getElementById('resetBtn').addEventListener('click', (e) => {
+                e.preventDefault();
+                resetAll();
+            });
+
+            // 入力変更時に自動保存
+            document.querySelectorAll('.save-state').forEach(input => {
+                input.addEventListener('input', saveData);
+            });
+        };
+
+        function switchMode(mode) {
+            currentMode = mode;
+            localStorage.setItem('osb_mode', mode);
+            
+            const tabIndex = document.getElementById('btn-tab-index');
+            const tabStats = document.getElementById('btn-tab-stats');
+            const modeIndex = document.getElementById('mode-index');
+            const modeStats = document.getElementById('mode-stats');
+
+            if (mode === 'index') {
+                tabIndex.classList.add('tab-active');
+                tabIndex.classList.remove('text-gray-400');
+                tabStats.classList.remove('tab-active');
+                tabStats.classList.add('text-gray-400');
+                modeIndex.classList.remove('hidden');
+                modeStats.classList.add('hidden');
+            } else {
+                tabStats.classList.add('tab-active');
+                tabStats.classList.remove('text-gray-400');
+                tabIndex.classList.remove('tab-active');
+                tabIndex.classList.add('text-gray-400');
+                modeStats.classList.remove('hidden');
+                modeIndex.classList.add('hidden');
+            }
+        }
+
+        function formatValue(val) {
+            let num = parseFloat(val);
+            if (isNaN(num)) return 0;
+            if (num >= 1) return num / 1000;
+            return num;
+        }
+
+        function calculateOSB() {
+            let obp, slg, risp;
+
+            if (currentMode === 'index') {
+                obp = formatValue(document.getElementById('obp').value);
+                slg = formatValue(document.getElementById('slg').value);
+                risp = formatValue(document.getElementById('risp').value);
+            } else {
+                const ab = parseFloat(document.getElementById('ab').value) || 0;
+                const h = parseFloat(document.getElementById('hits').value) || 0;
+                const bb = parseFloat(document.getElementById('bb').value) || 0;
+                const sf = parseFloat(document.getElementById('sf').value) || 0;
+                const tb = parseFloat(document.getElementById('tb').value) || 0;
+                const r_ab = parseFloat(document.getElementById('risp_ab').value) || 0;
+                const r_h = parseFloat(document.getElementById('risp_h').value) || 0;
+
+                const obpDenom = (ab + bb + sf);
+                obp = obpDenom > 0 ? (h + bb) / obpDenom : 0;
+                slg = ab > 0 ? tb / ab : 0;
+                risp = r_ab > 0 ? r_h / r_ab : 0;
+            }
+
+            const osb = (obp * 2) + slg + (risp * 2);
+            displayResult(osb, obp, slg, risp);
+            saveData(); // 結果も保存対象に含める（便宜上）
+        }
+
+        function displayResult(osb, obp, slg, risp) {
+            const resultArea = document.getElementById('resultArea');
+            const osbDisplay = document.getElementById('osbValue');
+            const rankBadge = document.getElementById('rankBadge');
+            const calcDetails = document.getElementById('calcDetails');
+
+            osbDisplay.innerText = osb.toFixed(3);
+            calcDetails.innerHTML = `出塁率: ${obp.toFixed(3)} | 長打率: ${slg.toFixed(3)} | 得点圏: ${risp.toFixed(3)}<br>式: (${obp.toFixed(3)}×2) + ${slg.toFixed(3)} + (${risp.toFixed(3)}×2)`;
+            
+            resultArea.classList.remove('hidden');
+
+            const rankInfo = getRank(osb);
+            rankBadge.innerText = rankInfo.label;
+            rankBadge.className = `inline-block px-6 py-2 rounded-full text-2xl font-black mt-2 shadow-sm uppercase ${rankInfo.color}`;
+            
+            // 結果が表示されていることを保存
+            localStorage.setItem('osb_result_visible', 'true');
+        }
+
+        function getRank(score) {
+            const ranks = [
+                { threshold: 2.1, label: 'SSS', color: 'bg-yellow-400 text-yellow-900' },
+                { threshold: 2.0, label: 'SS',  color: 'bg-yellow-300 text-yellow-800' },
+                { threshold: 1.9, label: 'S',   color: 'bg-yellow-200 text-yellow-700' },
+                { threshold: 1.8, label: 'A+',  color: 'bg-orange-400 text-white' },
+                { threshold: 1.7, label: 'A',   color: 'bg-orange-300 text-white' },
+                { threshold: 1.6, label: 'A-',  color: 'bg-orange-200 text-gray-800' },
+                { threshold: 1.5, label: 'B+',  color: 'bg-green-400 text-white' },
+                { threshold: 1.4, label: 'B',   color: 'bg-green-300 text-white' },
+                { threshold: 1.3, label: 'B-',  color: 'bg-green-200 text-gray-800' },
+                { threshold: 1.2, label: 'C+',  color: 'bg-blue-400 text-white' },
+                { threshold: 1.1, label: 'C',   color: 'bg-blue-300 text-white' },
+                { threshold: 1.0, label: 'C-',  color: 'bg-blue-200 text-gray-800' },
+                { threshold: 0.9, label: 'D+',  color: 'bg-purple-400 text-white' },
+                { threshold: 0.8, label: 'D',   color: 'bg-purple-300 text-white' },
+                { threshold: 0.7, label: 'D-',  color: 'bg-purple-200 text-gray-800' },
+            ];
+            const epsilon = 0.00001;
+            for (const r of ranks) {
+                if (score >= (r.threshold - epsilon)) return r;
+            }
+            return { label: 'E', color: 'bg-gray-400 text-white' };
+        }
+
+        // データの永続化
+        function saveData() {
+            const data = {};
+            document.querySelectorAll('.save-state').forEach(input => {
+                data[input.id] = input.value;
+            });
+            localStorage.setItem('osb_input_data', JSON.stringify(data));
+        }
+
+        function restoreData() {
+            const savedData = localStorage.getItem('osb_input_data');
+            if (savedData) {
+                const data = JSON.parse(savedData);
+                for (const id in data) {
+                    const el = document.getElementById(id);
+                    if (el) el.value = data[id];
+                }
+            }
+            
+            // 前回計算していた場合は再計算して表示
+            if (localStorage.getItem('osb_result_visible') === 'true') {
+                calculateOSB();
+            }
+        }
+
+        function resetAll() {
+            // 全ての入力をクリア
+            const inputs = document.querySelectorAll('input');
+            inputs.forEach(input => {
+                input.value = '';
+            });
+            // 結果エリアを隠す
+            document.getElementById('resultArea').classList.add('hidden');
+            // デバッグ表示もクリア
+            document.getElementById('calcDetails').innerHTML = '';
+            
+            // ストレージもクリア
+            localStorage.removeItem('osb_input_data');
+            localStorage.removeItem('osb_result_visible');
+        }
+    </script>
+</body>
+</html>
